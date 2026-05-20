@@ -16,9 +16,10 @@
         "lint:fix": "eslint --fix",
         "lint": "eslint .",
         "auth": "node dist/auth-server.js",
-        "test": "NODE_OPTIONS='--experimental-vm-modules' jest",
-        "test:watch": "NODE_OPTIONS='--experimental-vm-modules' jest --watch",
-        "test:coverage": "NODE_OPTIONS='--experimental-vm-modules' jest --coverage"
+        "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js",
+        "test:watch": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --watch",
+        "test:coverage": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --coverage",
+        "test:integration:sandbox": "node scripts/sandbox-journal-smoke-test.mjs"
     },
     "dependencies": {
         "@modelcontextprotocol/sdk": "^1.6.0",
@@ -33,6 +34,7 @@
         "@jest/globals": "^30.3.0",
         "@types/jest": "^30.0.0",
         "@types/node": "^22.13.10",
+        "cross-env": "^7.0.3",
         "eslint": "^9.22.0",
         "eslint-config-prettier": "^10.1.1",
         "globals": "^16.0.0",

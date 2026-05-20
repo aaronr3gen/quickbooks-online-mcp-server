@@ -22,6 +22,7 @@ export default {
     },
   },
   moduleNameMapper: {
+    '^node:sqlite$': '<rootDir>/tests/mocks/node-sqlite.mock.ts',
     '^(\\.{1,2}/.*)\\.js$': '$1',
   },
   transform: {

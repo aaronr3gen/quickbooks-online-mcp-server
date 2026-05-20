@@ -35,6 +35,40 @@ describe('Bill Handlers', () => {
       expect(result.result).toEqual(mockBill);
     });
 
+    it('should leave already nested bill lines unchanged', async () => {
+      const nestedLine = {
+        Amount: 500,
+        DetailType: 'AccountBasedExpenseLineDetail',
+        AccountBasedExpenseLineDetail: { AccountRef: { value: '1' } },
+      };
+      mockQuickBooksInstance.createBill.mockImplementation((payload: any, cb: any) => {
+        expect(payload.Line[0]).toBe(nestedLine);
+        cb(null, { Id: 'nested' });
+      });
+
+      const result = await createQuickbooksBill({
+        Line: [nestedLine],
+        VendorRef: { value: '56' },
+      });
+
+      expect(result.isError).toBe(false);
+    });
+
+    it('should leave bill lines without AccountRef unchanged', async () => {
+      const passthroughLine = { Amount: 100, DetailType: 'DescriptionOnly' };
+      mockQuickBooksInstance.createBill.mockImplementation((payload: any, cb: any) => {
+        expect(payload.Line[0]).toBe(passthroughLine);
+        cb(null, { Id: 'plain' });
+      });
+
+      const result = await createQuickbooksBill({
+        Line: [passthroughLine],
+        VendorRef: { value: '56' },
+      });
+
+      expect(result.isError).toBe(false);
+    });
+
     it('should handle API errors', async () => {
       mockQuickBooksInstance.createBill.mockImplementation((_payload: any, cb: any) =>
         cb(new Error('SAXParseException: Premature end of file'), null)

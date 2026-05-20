@@ -1,5 +1,130 @@
 # QuickBooks Online MCP Server
 
+## Controlled Journal Workflow Build
+
+This fork exposes a controlled QuickBooks Online journal workflow for Claude Desktop
+or Claude Code. Generic unrestricted journal create, update, and delete tools are not
+registered by `src/index.ts`; the server registers only reference/read tools and the
+approval-gated journal workflow tools listed below.
+
+### Journal Tools
+
+- `list_accounts` - read-only chart of accounts with `Id`, `Name`,
+  `FullyQualifiedName`, `AccountType`, `AccountSubType`, and `Active`.
+- `list_classes` - read-only QBO classes.
+- `list_departments` - read-only QBO departments, also called Locations in the UI.
+- `list_vendors` - read-only vendors for A/P journal line validation.
+- `list_customers` - read-only customers for A/R journal line validation.
+- `create_journal_draft` - creates and validates a local draft only.
+- `update_journal_draft` - edits an unposted draft, increments version, and stores a
+  before/after diff.
+- `get_journal_draft` - returns the draft, validation, approval, and QBO payload.
+- `approve_journal_draft` - approves a valid draft and stores a payload hash.
+- `post_approved_journal` - writes to QBO only after validation, approval, exact
+  confirmation text, unchanged payload hash, and write environment gates pass.
+- `create_journal_edit_draft` - fetches an existing QBO journal and creates a local
+  update draft with the original snapshot.
+- `post_approved_journal_update` - writes an approved edit draft to QBO using the
+  latest `Id` and `SyncToken`.
+- `void_or_reverse_journal` - defaults to reversal by posting an offsetting journal.
+  Delete is blocked unless `ENABLE_QBO_JOURNAL_DELETE=true`.
+- `search_journal_entries` - read-only QBO journal search.
+- `get_journal_entry` - read-only QBO journal fetch by Id.
+
+### Safety Gates
+
+QBO write tools are disabled unless all required conditions are met:
+
+```bash
+ENABLE_QBO_WRITES=true
+SAFE_MODE=false
+```
+
+Deletion additionally requires:
+
+```bash
+ENABLE_QBO_JOURNAL_DELETE=true
+```
+
+The posting confirmation must be exactly:
+
+```text
+I approve posting this journal to QuickBooks Online
+```
+
+The reversal/delete confirmation must be exactly:
+
+```text
+I approve reversing or deleting this journal in QuickBooks Online
+```
+
+### Environment
+
+```bash
+QUICKBOOKS_CLIENT_ID=...
+QUICKBOOKS_CLIENT_SECRET=...
+QUICKBOOKS_REFRESH_TOKEN=...
+QUICKBOOKS_REALM_ID=...
+QUICKBOOKS_REDIRECT_URI=http://localhost:8000/callback
+QUICKBOOKS_ENVIRONMENT=sandbox
+ENABLE_QBO_WRITES=false
+ENABLE_QBO_JOURNAL_DELETE=false
+SAFE_MODE=true
+DATABASE_URL=file:./data/journal-workflow.sqlite
+```
+
+Secrets are read from environment variables. Do not hardcode client secrets,
+refresh tokens, wallet addresses, or company-specific absolute paths. The local MVP
+persists workflow records in SQLite using the required tables; the DDL is also
+available in `docs/sqlite-schema.sql`.
+
+### Claude Desktop Config
+
+```json
+{
+  "mcpServers": {
+    "qbo-controlled-journals": {
+      "command": "node",
+      "args": ["C:/Users/aaron/iCloudDrive/Claude-Workspace/projects/qbo_mcp/dist/index.js"],
+      "env": {
+        "QUICKBOOKS_CLIENT_ID": "your_client_id",
+        "QUICKBOOKS_CLIENT_SECRET": "your_client_secret",
+        "QUICKBOOKS_REFRESH_TOKEN": "your_refresh_token",
+        "QUICKBOOKS_REALM_ID": "your_realm_id",
+        "QUICKBOOKS_ENVIRONMENT": "sandbox",
+        "SAFE_MODE": "true",
+        "ENABLE_QBO_WRITES": "false"
+      }
+    }
+  }
+}
+```
+
+### Setup and Tests
+
+```bash
+npm install
+npm run build
+npm test -- --runTestsByPath tests/unit/journal-validation.test.ts --coverage=false
+npm run test:integration:sandbox
+```
+
+The sandbox smoke script starts the MCP server and calls `list_accounts`. Keep
+`SAFE_MODE=true` for read-only sandbox checks. To test posting in a QBO sandbox,
+set `ENABLE_QBO_WRITES=true` and `SAFE_MODE=false`, create a draft, approve it,
+then call `post_approved_journal` with the exact confirmation text.
+
+### Example Prompts
+
+- "List QBO accounts and draft a balanced journal moving 100.00 from Cash to
+  Revenue dated 2026-05-20. Do not post it."
+- "Validate draft `jd_...` and explain any blocking errors or warnings."
+- "Approve draft `jd_...` as Aaron with note 'Sandbox test approved'."
+- "Post approved draft `jd_...` only using this exact confirmation: I approve
+  posting this journal to QuickBooks Online."
+- "Reverse QBO journal `123` dated 2026-05-20 because it was duplicated. Use
+  reverse mode."
+
 <div align="center">
 
 **A comprehensive Model Context Protocol (MCP) server for QuickBooks Online**
